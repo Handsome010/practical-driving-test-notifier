@@ -9,7 +9,6 @@ from pydantic_settings import SettingsConfigDict,BaseSettings
 PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent
 ENV_FILE_PATH = PROJECT_ROOT / ".env"
 IMAGE_FILE_PATH = PROJECT_ROOT / "src" / "static"
-SECRET_JKS_PATH = PROJECT_ROOT / "src" / "static" / "secret_jks" / "secret_jks.jks"
 MUSIC_FILE_PATH = PROJECT_ROOT / "src" / "static" / "music" / "music.mp3"
 
 
@@ -29,6 +28,7 @@ class Settings(BaseSettings):
     SERVICE_CENTER:str = "<NUMBER OF SERVICE>"
     AUDIO_SERVICE:bool = False
     VIEW_BROWSER:bool = False
+    SECRET_JKS_NAME:str = "secret_jks.jks"
 
     model_config = SettingsConfigDict(
         env_file=ENV_FILE_PATH,
@@ -78,5 +78,10 @@ class Messages(BaseModel):
     """
 
 settings = Settings()
+
+SECRET_JKS_PATH = PROJECT_ROOT / "src" / "static" / "secret_jks" / settings.SECRET_JKS_NAME
+
+
 parse_url_settings = ParseURLSettings()
 messages = Messages()
+

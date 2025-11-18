@@ -1,7 +1,7 @@
 import time
 import random
 import logging
-from typing import Optional, List, Union
+from typing import Optional, Union
 
 from selenium.common import NoSuchElementException
 from selenium.webdriver.common.by import By
@@ -14,7 +14,8 @@ from src.core.finder_service import FinderService
 from src.presentation.bot import TelegramBot
 from src.shared.config import settings, SECRET_JKS_PATH, messages, parse_url_settings
 from selenium.webdriver.support import expected_conditions as EC
-
+from selenium.webdriver.chrome.service import Service
+from webdriver_manager.chrome import ChromeDriverManager
 
 logger = logging.getLogger(__name__)
 
@@ -27,8 +28,10 @@ class MVCParser:
     def __init__(self, finder_service: FinderService, telegram_bot: TelegramBot, audio_service: Optional[AudioService] = None):
         self.options = webdriver.ChromeOptions()
         self.__create_options()
-
-        self.browser = webdriver.Chrome(options=self.options)
+        self.browser = webdriver.Chrome(
+            service = Service(ChromeDriverManager().install()),
+            options=self.options
+        )
         self.telegram_bot:TelegramBot = telegram_bot
         self.finder_service:FinderService = finder_service
         self.audio_service:Optional[AudioService] = audio_service
@@ -41,12 +44,22 @@ class MVCParser:
         logger.info("MVCParser initialized")
 
     def __create_options(self):
-        if settings.VIEW_BROWSER:
+        if not settings.VIEW_BROWSER:
             logger.info("MVCParser CREATE_OPTIONS True")
-            self.options.add_argument("--headless=new")  # новий headless режим
+            self.options.add_argument("--headless")
+            self.options.add_argument("--window-size=1920,1080")
             self.options.add_argument("--disable-gpu")
             self.options.add_argument("--no-sandbox")
             self.options.add_argument("--disable-dev-shm-usage")
+
+            # Головне — ці 2:
+            self.options.add_argument("--start-maximized")
+            self.options.add_argument("--force-device-scale-factor=1")
+
+            # І це — вирішує 90% headless багів:
+            self.options.add_argument("--disable-blink-features=AutomationControlled")
+            self.options.add_argument("user-agent=Mozilla/5.0 (Windows NT 10.0; Win64; x64)\
+             AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36")
         else:
             logger.info("MVCParser CREATE_OPTIONS False")
 
