@@ -1,3 +1,4 @@
+import asyncio
 import time
 import random
 import logging
@@ -256,6 +257,9 @@ class MVCParser:
 
     async def get_data(self):
         logger.info("Starting loop to get queue data")
+        await self.telegram_bot.send_notificate(
+            message="🟢 <b>[MVC-Парсер]</b> успішно <b>запущено!</b> Розпочинаю моніторинг нових квитків на практичний іспит. 🚗💨"
+        )
 
         while True:
             if self.browser.current_window_handle != self.__api_tab:
@@ -285,14 +289,14 @@ class MVCParser:
                     logger.info("Result is None")
                 elif result.reason == "Increase":
                     logger.info("Detected increase in tickets")
-
-                    await self.telegram_bot.send_notificate(
-                        message=messages.increate_message.format(
+                    msg = messages.increate_message.format(
                             total_crease=result.total_crease,
                             count_date_available = result.count_date_available,
                             service_center_number=str(self.finder_service.get_service_tsc()),
                             actual_data=result.actual_data,
                         )
+                    await self.telegram_bot.send_notificate(
+                        message= msg
                     )
 
                     if self.audio_service is not None:
@@ -310,7 +314,7 @@ class MVCParser:
                         )
                     )
 
-            time_sleep_random = random.randint(4, 7)
+            time_sleep_random = random.randint(5, 10)
             logger.info(f"Sleeping {time_sleep_random}s before next iteration")
-            time.sleep(time_sleep_random)
+            await asyncio.sleep(time_sleep_random)
 

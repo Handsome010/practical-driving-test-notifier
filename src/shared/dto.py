@@ -26,7 +26,7 @@ class ResponseFilterData(BaseModel):
                 date_datetime =  datetime.datetime.strptime(date["date"],'%Y-%m-%dT%H:%M:%S')
                 full_data = str(date_datetime.date())
                 days_subtract = (date_datetime - now_date).days
-                actual_data += f" - <b>{full_data}<b> (через {days_subtract + 1} днів)\n"
+                actual_data += f" - <b>{full_data}</b> (через {days_subtract + 1} днів)\n"
         self.actual_data = actual_data
 
         return self

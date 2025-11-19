@@ -7,7 +7,7 @@ logger = logging.getLogger(__name__)
 class FinderService:
     def __init__(self, tsc_name_id: str):
         self.__tsc_name_id: str = tsc_name_id
-        self.count_date_available = -1
+        self.count_date_available = 0
         self.data: Optional[List[dict]] = None
 
         logger.info(f"[FinderService] Initialized with TSC ID: {tsc_name_id}")
