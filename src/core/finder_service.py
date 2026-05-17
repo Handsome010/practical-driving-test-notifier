@@ -48,7 +48,10 @@ class FinderService:
 
         logger.debug(f"[filter_data_from_departament] Raw incoming data: {data}")
 
-        data = data.get("data", {"date": []})
+        try:
+            data = data.get("data", {"date": []})
+        except:
+            pass
         logger.debug(f"[filter_data_from_departament] Extracted data list: {data}")
 
         previous_count = self.count_date_available
