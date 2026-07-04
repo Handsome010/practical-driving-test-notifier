@@ -55,7 +55,10 @@ class FinderService:
         logger.debug(f"[filter_data_from_departament] Extracted data list: {data}")
 
         previous_count = self.count_date_available
-        current_count = len(data)
+        try:
+            current_count = len(data)
+        except:
+            logger.warning("Nonetype has no len")
 
         logger.debug(f"[filter_data_from_departament] Previous count: {previous_count}")
         logger.debug(f"[filter_data_from_departament] Current count: {current_count}")

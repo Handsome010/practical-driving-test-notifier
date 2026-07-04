@@ -10,6 +10,7 @@ from src.shared.config import settings
 from src.presentation.handlers import router as handlers_router
 from src.shared.logger import logger_basic_config
 
+
 bot = Bot(
     token=settings.BOT_API_KEY,
 )

@@ -17,7 +17,7 @@ from src.shared.config import settings, SECRET_JKS_PATH, messages, parse_url_set
 from selenium.webdriver.support import expected_conditions as EC
 from selenium.webdriver.chrome.service import Service
 from webdriver_manager.chrome import ChromeDriverManager
-
+from selenium.webdriver.support.ui import Select
 logger = logging.getLogger(__name__)
 
 
@@ -29,6 +29,7 @@ class MVCParser:
     def __init__(self, finder_service: FinderService, telegram_bot: TelegramBot, audio_service: Optional[AudioService] = None):
         self.options = webdriver.ChromeOptions()
         self.__create_options()
+        self.previous_data = None
         self.browser = webdriver.Chrome(
             service = Service(ChromeDriverManager().install()),
             options=self.options
@@ -132,6 +133,13 @@ class MVCParser:
             time.sleep(5)
 
             if self.browser.current_url == "https://id.gov.ua/euid-auth-js":
+                self.browser.find_element(By.ID, "CAsServersSelect").click()
+                time.sleep(2)
+                self.browser.find_element(
+                    By.XPATH,
+                    "//select[@id='CAsServersSelect']/option[contains(., 'monobank')]"
+                ).click()
+                time.sleep(3)
                 self.browser.find_element(By.ID, "PKeyFileInput").send_keys(SECRET_JKS_PATH.as_posix())
                 time.sleep(5)
                 self.browser.find_element(By.ID, "PKeyPassword").send_keys(settings.JKS_PASSWORD)
@@ -196,7 +204,10 @@ class MVCParser:
 
     @staticmethod
     def __create_data(html_data: str):
-        return json.loads(html_data)
+        try:
+            return json.loads(html_data)
+        except json.decoder.JSONDecodeError:
+            logger.info("Couldn't decode JSON")
 
     def __wait_and_click(self, by: str, value: str, index: int, timeout: int = None):
         if timeout is None:
@@ -283,38 +294,23 @@ class MVCParser:
                     logger.info("Session already authenticated")
                 finally:
                     self.__cabinet_queue()
-            else:
-                result = self.finder_service.filter_data_from_departament(data=data)
-                if result.reason is None:
-                    logger.info("Result is None")
-                elif result.reason == "Increase":
-                    logger.info("Detected increase in tickets")
-                    msg = messages.increate_message.format(
-                            total_crease=result.total_crease,
-                            count_date_available = result.count_date_available,
-                            service_center_number=str(self.finder_service.get_service_tsc()),
-                            actual_data=result.actual_data,
-                        )
-                    await self.telegram_bot.send_notificate(
-                        message= msg
-                    )
+            elif isinstance(data, dict) and data.get("data"):
+                if data != self.previous_data:
+                    logger.info("New tickets detected!")
+
+                    dates = [item.get("date") for item in data["data"] if item.get("date")]
+
+                    message = "🎉 Доступні талони:\n\n" + "\n".join(dates)
+
+                    await self.telegram_bot.send_notificate(message=message)
 
                     if self.audio_service is not None:
                         self.audio_service.resume_music()
 
-                elif result.reason == "Decrease":
-                    logger.info("Detected decrease in tickets")
-
-                    await self.telegram_bot.send_notificate(
-                        message=messages.decreate_message.format(
-                            total_crease=abs(result.total_crease),
-                            count_date_available = result.count_date_available,
-                            actual_data = result.actual_data,
-                            service_center_number=str(self.finder_service.get_service_tsc()),
-                        )
-                    )
-
-            time_sleep_random = random.randint(5, 10)
-            logger.info(f"Sleeping {time_sleep_random}s before next iteration")
-            await asyncio.sleep(time_sleep_random)
+                    self.previous_data = data
+            else:
+                self.previous_data = None
+                logger.info("Empty or unknown response")
+            logger.info(f"Sleeping {20}s before next iteration")
+            await asyncio.sleep(20)
 
