@@ -1,15 +1,15 @@
-import time
 from pathlib import Path
 import logging
 import pyglet
 
 from src.shared.config import MUSIC_FILE_PATH
+
 logger = logging.getLogger(__name__)
 
 
 class AudioService:
-    def __init__(self, music_path:Path = MUSIC_FILE_PATH):
-        self.music_path:str = music_path.as_posix()
+    def __init__(self, music_path: Path = MUSIC_FILE_PATH):
+        self.music_path: str = music_path.as_posix()
 
     def resume_music(self):
         # 1. Завантажуємо файл за повним шляхом (використовуємо .load)

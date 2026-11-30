@@ -1,6 +1,5 @@
 import asyncio
 import time
-import random
 import logging
 from typing import Optional, Union
 
@@ -13,11 +12,10 @@ from selenium import webdriver
 from src.core.audio_service import AudioService
 from src.core.finder_service import FinderService
 from src.presentation.bot import TelegramBot
-from src.shared.config import settings, SECRET_JKS_PATH, messages, parse_url_settings
+from src.shared.config import settings, SECRET_JKS_PATH, parse_url_settings
 from selenium.webdriver.support import expected_conditions as EC
 from selenium.webdriver.chrome.service import Service
 from webdriver_manager.chrome import ChromeDriverManager
-from selenium.webdriver.support.ui import Select
 logger = logging.getLogger(__name__)
 
 
@@ -72,30 +70,10 @@ class MVCParser:
         logger.info("Tabs created: auth_tab and api_tab")
         return authentificate_tab, api_tab
 
-    async def __bank_id_connect(self):
-        url = self.browser.current_url
-        logger.info(f"BankID connect check URL: {url}")
+    def close(self):
+        self.browser.quit()
 
-        if url.startswith("https://id.gov.ua/?response_type=code"):
-            self.__bank_id_page()
-
-        if url == "https://id.gov.ua/bankid-nbu-auth":
-            self.__chose_bank_page()
-
-        if url == "https://binbu.privatbank.ua/BiNbu/views/index.html":
-            logger.info("Waiting Private24 authentication")
-            await self.telegram_bot.send_notificate(
-                message="Відскануйте код через Private24",
-                users_notificate=settings.USER_API_KEYS[0:]
-            )
-            self.__wait_from_agree_button()
-
-        if url.startswith("https://id.gov.ua/bankid-auth-callback"):
-            logger.info("Confirming BankID user data")
-            self.__confirm_send_bank_id_user_data()
-            time.sleep(10)
-
-    def __get_days_from_data(self, department_id: int) -> Union[dict,str]:
+    def __get_days_from_data(self, department_id: int) -> Union[dict, str, None]:
         url = self.parse_days_path.format(departmentId=department_id)
         logger.info(f"Requesting days data: {url}")
 
@@ -116,49 +94,45 @@ class MVCParser:
         url = self.browser.current_url
         logger.info(f"Entering electronic signature page: {url}")
 
-        try:
-            if url.startswith("https://id.gov.ua/?response_type=code"):
-                btn = self.browser.find_elements(By.CLASS_NAME, "a1")[0].is_enabled()
-                if btn:
-                    try:
-                        res = self.browser.find_element(By.ID, "CybotCookiebotDialogBodyButtonAccept")
-                        if res and res.is_enabled():
-                            res.click()
-                            logger.info("Cookie accepted")
-                    except NoSuchElementException:
-                        logger.warning("Cookie button not found")
+        if url.startswith("https://id.gov.ua/?response_type=code"):
+            btn = self.browser.find_elements(By.CLASS_NAME, "a1")[0].is_enabled()
+            if btn:
+                try:
+                    res = self.browser.find_element(By.ID, "CybotCookiebotDialogBodyButtonAccept")
+                    if res and res.is_enabled():
+                        res.click()
+                        logger.info("Cookie accepted")
+                except NoSuchElementException:
+                    logger.warning("Cookie button not found")
 
-                self.browser.find_elements(By.CLASS_NAME, "a1")[0].click()
+            self.browser.find_elements(By.CLASS_NAME, "a1")[0].click()
 
+        time.sleep(5)
+
+        if self.browser.current_url == "https://id.gov.ua/euid-auth-js":
+            self.browser.find_element(By.ID, "CAsServersSelect").click()
+            time.sleep(2)
+            self.browser.find_element(
+                By.XPATH,
+                "//select[@id='CAsServersSelect']/option[contains(., 'monobank')]"
+            ).click()
+            time.sleep(3)
+            self.browser.find_element(By.ID, "PKeyFileInput").send_keys(SECRET_JKS_PATH.as_posix())
             time.sleep(5)
-
-            if self.browser.current_url == "https://id.gov.ua/euid-auth-js":
-                self.browser.find_element(By.ID, "CAsServersSelect").click()
-                time.sleep(2)
-                self.browser.find_element(
-                    By.XPATH,
-                    "//select[@id='CAsServersSelect']/option[contains(., 'monobank')]"
-                ).click()
-                time.sleep(3)
-                self.browser.find_element(By.ID, "PKeyFileInput").send_keys(SECRET_JKS_PATH.as_posix())
-                time.sleep(5)
-                self.browser.find_element(By.ID, "PKeyPassword").send_keys(settings.JKS_PASSWORD)
-                time.sleep(2)
-                self.browser.find_element(By.ID, "id-app-login-sign-form-file-key-sign-button").click()
-                logger.info("Key file submitted")
-                self.__wait_from_agree_button(id="btnAcceptUserDataAgreement")
-
-        except Exception as ex:
-            logger.exception(f"Error in electronic signature: {ex}")
+            self.browser.find_element(By.ID, "PKeyPassword").send_keys(settings.JKS_PASSWORD)
+            time.sleep(2)
+            self.browser.find_element(By.ID, "id-app-login-sign-form-file-key-sign-button").click()
+            logger.info("Key file submitted")
+            self.__wait_from_agree_button(id="btnAcceptUserDataAgreement")
 
     async def authentificate(self):
         logger.info("Starting authentication flow")
 
-        if self.browser.current_window_handle != self.__authentificate_tab:
-            self.browser.switch_to.window(self.__authentificate_tab)
-
-        self.__first_page()
-        self.__electr_subscribe_file()
+        await asyncio.to_thread(
+            self.browser.switch_to.window, self.__authentificate_tab
+        )
+        await asyncio.to_thread(self.__first_page)
+        await asyncio.to_thread(self.__electr_subscribe_file)
 
     def __first_page(self):
         logger.info("Opening first auth page")
@@ -174,19 +148,6 @@ class MVCParser:
         self.browser.find_elements(By.TAG_NAME, "button")[-1].click()
         time.sleep(1)
 
-    def __bank_id_page(self):
-        logger.info("BankID page detected, clicking next")
-        self.browser.find_elements(By.CLASS_NAME, "a1")[1].click()
-        time.sleep(1)
-
-    def __chose_bank_page(self):
-        logger.info("Choosing bank for BankID")
-        self.__wait_and_click(By.ID, "selBankConnect-button", 0, self.default_timeout)
-        time.sleep(1)
-        self.__wait_and_click(By.ID, "ui-id-2", 0, self.default_timeout)
-        time.sleep(1)
-        self.__wait_and_click(By.TAG_NAME, "button", -1, self.default_timeout)
-
     def __wait_from_agree_button(self, id: str = "agree"):
         logger.info(f"Waiting for agree button: {id}")
         agree_button = WebDriverWait(self.browser, 300).until(
@@ -196,11 +157,6 @@ class MVCParser:
         agree_button.click()
         logger.info("Agree button clicked")
         time.sleep(4)
-
-    def __confirm_send_bank_id_user_data(self):
-        logger.info("Sending confirmation for BankID")
-        self.browser.find_element(By.CLASS_NAME, "btn-user-data") \
-            .find_elements(By.TAG_NAME, "button")[0].click()
 
     @staticmethod
     def __create_data(html_data: str):
@@ -250,7 +206,7 @@ class MVCParser:
             time.sleep(3)
 
 
-    def get_departament_id(self)-> int:
+    def get_departament_id(self) -> Union[int, str, None]:
         if self.browser.current_window_handle != self.__api_tab:
             self.browser.switch_to.window(self.__api_tab)
         if self.departament_id is None:
@@ -260,8 +216,12 @@ class MVCParser:
             data = self.__create_data(html_data)
             if data == "Unauthorized":
                 return data
+            if not isinstance(data, dict):
+                logger.warning("Unexpected response while locating service center")
+                return None
             departament_id = self.finder_service.get_service_number(data=data)
-            self.departament_id = departament_id
+            if departament_id is not None:
+                self.departament_id = departament_id
             return departament_id
         else:
             return self.departament_id
@@ -273,27 +233,27 @@ class MVCParser:
         )
 
         while True:
-            if self.browser.current_window_handle != self.__api_tab:
-                self.browser.switch_to.window(self.__api_tab)
-
             if self.departament_id is None:
-                data = self.get_departament_id()
+                data = await asyncio.to_thread(self.get_departament_id)
                 logger.info(f"Departament ID: {data}")
                 if not isinstance(data, str):
+                    await asyncio.sleep(settings.RETRY_TIME_SECONDS)
                     continue
             else:
-                data:dict = self.__get_days_from_data(department_id=self.departament_id)
+                data = await asyncio.to_thread(
+                    self.__get_days_from_data, department_id=self.departament_id
+                )
 
             if data == "Unauthorized":
                 logger.warning("Unauthorized – re-auth needed")
 
                 try:
                     await self.authentificate()
-                    time.sleep(10)
+                    await asyncio.sleep(10)
                 except SessionAuthentificateExeception:
                     logger.info("Session already authenticated")
                 finally:
-                    self.__cabinet_queue()
+                    await asyncio.to_thread(self.__cabinet_queue)
             elif isinstance(data, dict) and data.get("data"):
                 if data != self.previous_data:
                     logger.info("New tickets detected!")
@@ -302,15 +262,16 @@ class MVCParser:
 
                     message = "🎉 Доступні талони:\n\n" + "\n".join(dates)
 
-                    await self.telegram_bot.send_notificate(message=message)
+                    if await self.telegram_bot.send_notificate(message=message):
+                        self.previous_data = data
+                        if self.audio_service is not None:
+                            self.audio_service.resume_music()
 
-                    if self.audio_service is not None:
-                        self.audio_service.resume_music()
-
-                    self.previous_data = data
             else:
                 self.previous_data = None
                 logger.info("Empty or unknown response")
-            logger.info(f"Sleeping {20}s before next iteration")
-            await asyncio.sleep(20)
+            logger.info(
+                "Sleeping %ss before next iteration", settings.RETRY_TIME_SECONDS
+            )
+            await asyncio.sleep(settings.RETRY_TIME_SECONDS)
 
