@@ -24,6 +24,15 @@ class FinderServiceTests(unittest.TestCase):
 
 
 class TelegramBotTests(unittest.IsolatedAsyncioTestCase):
+    async def test_start_notification_is_sent_only_once_per_bot_instance(self):
+        bot = TelegramBot(bot=SimpleNamespace(send_message=AsyncMock()))
+        bot.send_notificate = AsyncMock(return_value=True)
+
+        await bot.send_start_notification_once()
+        await bot.send_start_notification_once()
+
+        bot.send_notificate.assert_awaited_once()
+
     async def test_send_error_is_raised_after_final_attempt(self):
         bot = TelegramBot(bot=None, retry_count=1, timeout=0)
         send_message = AsyncMock(side_effect=RuntimeError("Telegram unavailable"))

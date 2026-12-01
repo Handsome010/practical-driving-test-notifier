@@ -35,11 +35,11 @@ async def main():
 
 
 async def get_data():
+    telegram_bot = TelegramBot(bot=bot)
     while True:
         mvc_parser = None
         try:
             logger.info("Start service MVC-parser`a...")
-            telegram_bot = TelegramBot(bot=bot)
             audio_service = AudioService() if settings.AUDIO_SERVICE else None
             mvc_parser = await asyncio.to_thread(
                 MVCParser,
@@ -47,6 +47,7 @@ async def get_data():
                 finder_service=FinderService(tsc_name_id=settings.SERVICE_CENTER),
                 audio_service=audio_service,
             )
+            await telegram_bot.send_start_notification_once()
             logger.info("MVC-parser __init__. Start get data...")
             await mvc_parser.get_data()
             logger.warning("MVC parser stopped unexpectedly; restarting")

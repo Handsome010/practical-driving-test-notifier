@@ -9,6 +9,11 @@ from src.shared.config import settings
 
 logger = logging.getLogger(__name__)
 
+START_NOTIFICATION = (
+    "🟢 <b>[MVC-Парсер]</b> успішно <b>запущено!</b> "
+    "Розпочинаю моніторинг нових квитків на практичний іспит. 🚗💨"
+)
+
 
 class TelegramBot:
     def __init__(self, bot: Bot, retry_count: int = 3, timeout: int = 3):
@@ -19,6 +24,14 @@ class TelegramBot:
         self.bot = bot
         self.__retry_count = retry_count
         self.__timeout = timeout
+        self.__start_notification_sent = False
+
+    async def send_start_notification_once(self) -> None:
+        if self.__start_notification_sent:
+            return
+
+        self.__start_notification_sent = True
+        await self.send_notificate(START_NOTIFICATION)
 
     async def send_notificate(
         self,

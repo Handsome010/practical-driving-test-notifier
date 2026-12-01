@@ -120,7 +120,7 @@ class MVCParser:
             self.browser.find_element(By.ID, "PKeyFileInput").send_keys(SECRET_JKS_PATH.as_posix())
             time.sleep(5)
             self.browser.find_element(By.ID, "PKeyPassword").send_keys(settings.JKS_PASSWORD)
-            time.sleep(2)
+            time.sleep(5)
             self.browser.find_element(By.ID, "id-app-login-sign-form-file-key-sign-button").click()
             logger.info("Key file submitted")
             self.__wait_from_agree_button(id="btnAcceptUserDataAgreement")
@@ -146,7 +146,7 @@ class MVCParser:
         self.browser.find_element(By.CLASS_NAME, "PrivateSwitchBase-input").click()
         time.sleep(3)
         self.browser.find_elements(By.TAG_NAME, "button")[-1].click()
-        time.sleep(1)
+        time.sleep(3)
 
     def __wait_from_agree_button(self, id: str = "agree"):
         logger.info(f"Waiting for agree button: {id}")
@@ -228,9 +228,6 @@ class MVCParser:
 
     async def get_data(self):
         logger.info("Starting loop to get queue data")
-        await self.telegram_bot.send_notificate(
-            message="🟢 <b>[MVC-Парсер]</b> успішно <b>запущено!</b> Розпочинаю моніторинг нових квитків на практичний іспит. 🚗💨"
-        )
 
         while True:
             if self.departament_id is None:
