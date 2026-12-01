@@ -150,8 +150,14 @@ class MVCParser:
 
     def __wait_from_agree_button(self, id: str = "agree"):
         logger.info(f"Waiting for agree button: {id}")
-        agree_button = WebDriverWait(self.browser, 300).until(
-            EC.element_to_be_clickable((By.ID, id))
+        wait = WebDriverWait(self.browser, 300)
+        locator = (By.ID, id)
+        wait.until(
+            EC.element_to_be_clickable(locator)
+        )
+        time.sleep(2)
+        agree_button = wait.until(
+            EC.element_to_be_clickable(locator)
         )
 
         agree_button.click()

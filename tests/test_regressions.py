@@ -1,8 +1,9 @@
 import unittest
 from types import SimpleNamespace
-from unittest.mock import AsyncMock
+from unittest.mock import AsyncMock, Mock, patch
 
 from src.core.finder_service import FinderService
+from src.core.mvc_parser import MVCParser
 from src.presentation.bot import TelegramBot
 
 
@@ -54,6 +55,26 @@ class TelegramBotTests(unittest.IsolatedAsyncioTestCase):
 
         self.assertFalse(sent)
         send_message.assert_awaited_once()
+
+
+class MVCParserTests(unittest.TestCase):
+    def test_waits_for_button_to_settle_before_clicking(self):
+        parser = MVCParser.__new__(MVCParser)
+        parser.browser = Mock()
+        events = []
+        button = Mock()
+        button.click.side_effect = lambda: events.append("click")
+        wait = Mock()
+        wait.until.side_effect = [button, button]
+
+        with patch("src.core.mvc_parser.WebDriverWait", return_value=wait), patch(
+            "src.core.mvc_parser.time.sleep",
+            side_effect=lambda seconds: events.append(("sleep", seconds)),
+        ):
+            parser._MVCParser__wait_from_agree_button("btnAcceptUserDataAgreement")
+
+        self.assertEqual(events, [("sleep", 2), "click", ("sleep", 4)])
+        self.assertEqual(wait.until.call_count, 2)
 
 
 if __name__ == "__main__":
